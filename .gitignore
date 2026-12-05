@@ -29,3 +29,6 @@ Thumbs.db
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# Phase 5: Exclude local sandbox files
+/backend/sandbox/
