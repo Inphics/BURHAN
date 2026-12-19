@@ -1,7 +1,6 @@
 
 from backend.app.execution.secure_tool_gateway import SecureToolGateway
 
-
 def test_gateway_authorizes_read_without_executing(tmp_path):
     """An authorized agent may pass policy checks, but no tool runs."""
 
@@ -715,6 +714,8 @@ def test_controlled_execution_blocks_on_audit_failure(
 
     monkeypatch.setenv("BURHAN_RESEARCH_AGENT_KEY", "test-research-key")
     monkeypatch.setenv("BURHAN_ADMIN_AGENT_KEY", "test-admin-key")
+    monkeypatch.setenv("BURHAN_AUDIT_HMAC_KEY", "test-hmac-key")
+    monkeypatch.setenv("BURHAN_REQUIRE_AUDIT_SIGNING", "true")
 
     class FailingAuditLogger:
         def log(self, **kwargs):
@@ -935,3 +936,22 @@ def test_controlled_execution_blocks_when_strict_signing_disabled(
     assert result["allowed"] is True
     assert result["executed"] is False
     assert result["error"] == "Required audit signing is not configured."
+
+    def test_gateway_blocks_symlinked_directory_escape(tmp_path):
+        """A symlinked directory must not allow access outside the sandbox."""
+
+        sandbox = tmp_path / "sandbox"
+        sandbox.mkdir()
+
+        outside = tmp_path / "outside"
+        outside.mkdir()
+
+        secret = outside / "secret.txt"
+        secret.write_text("PRIVATE DATA", encoding="utf-8")
+
+        (sandbox / "linked").symlink_to(outside, target_is_directory=True)
+
+        gateway = SecureToolGateway(sandbox_directory=sandbox)
+
+        with pytest.raises(OSError):
+            gateway._read_sandbox_file("linked/secret.txt")
